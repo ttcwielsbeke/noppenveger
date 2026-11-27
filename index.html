@@ -35,28 +35,36 @@
 
 <main id="app">
 
+  <!-- HUD: tijd (tienden), ballen over, niveau -->
   <div id="hud">
-    <div class="hudbox"><span class="digits" id="score">0</span></div>
-    <div class="hudbox" id="hud-time"><div class="bar"><div class="bar-fill" id="timebar"></div></div></div>
-    <div class="hudbox" id="hud-lives"><div class="hearts" id="hearts">
-      <i class="heart"></i><i class="heart"></i><i class="heart"></i>
-    </div></div>
+    <div class="hudbox" id="hud-tijd"><span class="digits" id="tijd" aria-label="tijd in seconden">0,0</span></div>
+    <div class="hudbox" id="hud-ballen"><i class="balicoon" aria-hidden="true"></i><span class="digits" id="ballen" aria-label="ballen over">8</span></div>
+    <div class="hudbox" id="hud-niveau"><span class="niveau" id="niveau">NG</span></div>
   </div>
 
   <div id="stage">
-    <canvas id="game" width="440" height="560"></canvas>
+    <!-- de tafel: raster van cellen; elke gesloten cel is identiek (ontwerp §5.2) -->
+    <div id="bordvak"><div id="raster"></div></div>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <p class="melding hidden" id="melding" aria-live="polite"></p>
 
     <!-- titelscherm: de nieuwsflits -->
     <section class="overlay" id="screen-title">
       <p class="poster-kicker">WIELSBEKE NIEUWSFLITS</p>
       <h1 class="poster-head">Materiaalcommissie verstopt noppenbladen in de sporthal. Bestuur ontkent elke betrokkenheid.</h1>
-      <div class="logo">NOPPENVEGER<span></span></div>
+      <div class="logo">NOPPEN<span>VEGER</span></div>
       <p class="tagline">Veeg de sporthal vrij zonder op een noppenblad te tikken.</p>
+      <div class="niveaus" id="niveaus" role="group" aria-label="Kies je niveau"></div>
+      <p class="niv-info" id="nivInfo"></p>
+      <form class="namerow hidden" id="titelNaamForm">
+        <input id="titelNaam" maxlength="16" placeholder="JOUW NAAM" autocomplete="nickname" aria-label="Jouw naam">
+      </form>
+      <p class="noted hidden" id="titelNoot"></p>
       <div class="btnrow">
         <button class="btn" id="btnStart" type="button">SPELEN</button>
         <button class="btn ghost" id="btnBoard" type="button">ERELIJST</button>
       </div>
-      <p class="best">Clubrecord op dit toestel: <span id="best">—</span></p>
+      <p class="klassement" id="klassement">jouw klassement: <b>nog geen klassement</b></p>
       <div class="clubline">
         <img class="club" src="kit/logo/clublogo.png" alt="TTC Wielsbeke-Spotit" width="636" height="368">
         <span class="sponsorbox"><span class="sponsor-label">hoofdsponsor</span>
@@ -64,32 +72,49 @@
       </div>
     </section>
 
-    <!-- einde van de partij -->
+    <!-- einde van de ronde -->
     <section class="overlay hidden" id="screen-over">
-      <h2 class="ov-title over">GEDAAN!</h2>
-      <p class="finalscore" id="final">0</p>
+      <h2 class="ov-title" id="overTitel">GEVEEGD!</h2>
+      <div class="tijdrij" id="tijdrij">
+        <p class="finalscore" id="final">0,00 s</p>
+        <i class="balicoon oranje hidden" id="sterren" role="img" aria-label="3-sterren bal: nooit een bal fout gelegd"></i>
+      </div>
+      <p class="stijg hidden" id="stijg"></p>
+      <p class="tagline" id="overInfo"></p>
       <p class="quip" id="quip"></p>
-      <form class="namerow" id="nameForm">
-        <input id="playerName" maxlength="16" placeholder="JOUW NAAM" autocomplete="nickname" aria-label="Jouw naam">
-        <button class="btn small" type="submit">OK</button>
+      <form class="namerow hidden" id="nameForm">
+        <input id="playerName" maxlength="16" placeholder="ANDERE NAAM" autocomplete="nickname" aria-label="Jouw naam">
+        <button class="btn small ghost" type="submit">OK</button>
       </form>
       <p class="noted hidden" id="noted"></p>
       <div class="btnrow">
         <button class="btn" id="btnAgain" type="button">NOG EENS</button>
-        <button class="btn ghost" id="btnShare" type="button">DELEN</button>
+      </div>
+      <div class="btnrow">
+        <button class="btn ghost" id="btnKijk" type="button">BORD</button>
+        <button class="btn ghost" id="btnOverBoard" type="button">ERELIJST</button>
+        <button class="btn ghost hidden" id="btnShare" type="button">DELEN</button>
+        <button class="btn ghost" id="btnMenu" type="button">MENU</button>
       </div>
     </section>
 
-    <!-- erelijst -->
+    <!-- erelijst: per niveau, vandaag en aller tijden -->
     <section class="overlay hidden" id="screen-board">
       <h2 class="ov-title">ERELIJST</h2>
-      <div class="tabs" role="tablist">
+      <div class="tabs" id="bordNiveaus" role="tablist" aria-label="Niveau"></div>
+      <div class="tabs" id="bordDag" role="tablist" aria-label="Periode">
         <button class="tab on" type="button" role="tab" aria-selected="true" data-today="1">vandaag</button>
         <button class="tab" type="button" role="tab" aria-selected="false" data-today="0">aller tijden</button>
       </div>
       <ol class="board" id="board"></ol>
       <button class="btn ghost" id="btnBack" type="button">TERUG</button>
     </section>
+  </div>
+
+  <!-- TIK en BAL: welke modus actief is, licht op -->
+  <div id="modi" class="uit">
+    <button class="modus on" id="btnTik" type="button" aria-pressed="true">TIK</button>
+    <button class="modus" id="btnBal" type="button" aria-pressed="false"><i class="balicoon" aria-hidden="true"></i>BAL</button>
   </div>
 
   <div id="ticker" aria-hidden="true">
@@ -101,7 +126,18 @@
 
 <script src="kit/tokens.js"></script>
 <script src="kit/ttcw.js"></script>
-<script src="kit/board.js"></script>
 <script src="config.js"></script>
+<script src="rng.js"></script>
+<script src="bord.js"></script>
+<script src="spel.js"></script>
+<script src="kluis.js"></script>
+<script src="board.js"></script>
+<script src="invoer.js"></script>
+<script src="waak.js"></script>
+<script src="render.js"></script>
+<script src="fx.js"></script>
+<script src="audio.js"></script>
+<script src="teksten.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

@@ -292,3 +292,10 @@
 @media (prefers-reduced-motion:reduce){
   .modus:active{ transform:none; }
 }
+
+/* ---------- erelijst: zes niveaus als tabs, de 3-sterren bal naast de tijd ---------- */
+#bordNiveaus .tab{ padding:6px 8px 5px; min-width:34px; }
+.board .balicoon{ width:10px; height:10px; align-self:center; box-shadow:0 0 0 1.5px var(--ink); }
+
+/* ---------- ?debug (enkel localhost): bladen gemarkeerd op het gesloten bord ---------- */
+.cel.nv-debug{ box-shadow:inset 0 0 0 3px #e30613; }
