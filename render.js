@@ -44,6 +44,7 @@
     let maat = STANDAARD_MAAT;
 
     el.textContent = '';
+    el.style.removeProperty('--cel'); // geen maat van een vorig niveau laten hangen
     el.classList.add('raster');
     el.style.setProperty('--cols', String(cols));
     el.style.setProperty('--rows', String(rows));
@@ -79,10 +80,9 @@
         (ce ? px(ce.paddingTop) + px(ce.paddingBottom) + px(ce.borderTopWidth) + px(ce.borderBottomWidth) : 0);
       if (breedte <= 0 || hoogte <= 0) return maat;
       const m = Math.max(8, Math.min(Math.floor(breedte / cols), Math.floor(hoogte / rows)));
-      if (m !== maat || !el.style.getPropertyValue('--cel')) {
-        maat = m;
-        el.style.setProperty('--cel', m + 'px');
-      }
+      maat = m;
+      // vergelijken met wat er echt op het element staat, niet met een geheugen ervan
+      if (el.style.getPropertyValue('--cel') !== m + 'px') el.style.setProperty('--cel', m + 'px');
       return maat;
     }
 
@@ -93,8 +93,11 @@
       const raf = root.requestAnimationFrame || ((f) => setTimeout(f, 16));
       wacht = raf(() => { wacht = 0; pas(); }) || 1;
     }
-    root.addEventListener('resize', opResize);
-    root.addEventListener('orientationchange', opResize);
+    const luister = typeof root.addEventListener === 'function';
+    if (luister) {
+      root.addEventListener('resize', opResize);
+      root.addEventListener('orientationchange', opResize);
+    }
     let ro = null;
     if (typeof root.ResizeObserver === 'function' && el.parentElement) {
       ro = new root.ResizeObserver(opResize);
@@ -103,8 +106,10 @@
     pas();
 
     function opruimen() {
-      root.removeEventListener('resize', opResize);
-      root.removeEventListener('orientationchange', opResize);
+      if (luister) {
+        root.removeEventListener('resize', opResize);
+        root.removeEventListener('orientationchange', opResize);
+      }
       if (ro) ro.disconnect();
     }
     if (vorige) vorige.set(el, opruimen);
