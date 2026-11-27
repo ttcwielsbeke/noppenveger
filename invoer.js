@@ -13,13 +13,15 @@
     const langMs = opties.langMs;
     let cel = null;   // cel die nu ingedrukt is (null = niets actief)
     let t0 = 0;       // tijdstip van het indrukken
+    let langGeweest = false; // gaf dit gebaar al een lang? (wist bij de volgende neer)
 
-    function neer(c, t) { cel = c; t0 = t; }
+    function neer(c, t) { cel = c; t0 = t; langGeweest = false; }
 
     // het lang-gebaar vuurt zodra de tijd om is, terwijl je nog vasthoudt
     function tik(t) {
       if (cel === null || t - t0 < langMs) return null;
       const uit = { soort: 'lang', cel };
+      langGeweest = true;
       cel = null; // daarna geeft loslaten niets meer
       return uit;
     }
@@ -30,12 +32,21 @@
       cel = null;
       if (c !== was) return null; // naar een andere cel geschoven: geannuleerd
       // te late timer: wie lang genoeg hield, krijgt toch een bal, nooit een tik
-      return { soort: t - t0 >= langMs ? 'lang' : 'tik', cel: was };
+      const soort = t - t0 >= langMs ? 'lang' : 'tik';
+      if (soort === 'lang') langGeweest = true;
+      return { soort, cel: was };
     }
 
     function weg() { cel = null; }
 
-    function rechts(c) { return { soort: 'lang', cel: c }; }
+    // één gebaar, één lang: een contextmenu na een lang (of tijdens een druk,
+    // zoals ctrl-klik op een Mac) wordt geen tweede gebeurtenis
+    function rechts(c) {
+      if (langGeweest) return null;
+      cel = null; // een lopende druk is hiermee opgegaan: geen tik of lang meer
+      langGeweest = true;
+      return { soort: 'lang', cel: c };
+    }
 
     return { neer, op, weg, tik, rechts };
   }
@@ -70,7 +81,9 @@
     }
 
     raster.addEventListener('pointerdown', (e) => {
-      if (!e.isPrimary || e.button > 0) return; // rechtermuisknop: contextmenu
+      if (!e.isPrimary) return;
+      if (e.button > 0) { logica.neer(null, 0); return; } // rechtermuisknop: contextmenu doet het werk; nieuw gebaar
+
       const c = celVan(e);
       if (c === null) return;
       actief = e.pointerId;
@@ -93,8 +106,12 @@
     raster.addEventListener('pointerleave', () => { logica.weg(); stop(); });
     raster.addEventListener('contextmenu', (e) => {
       e.preventDefault();
+      if (e.pointerType === 'touch' || e.pointerType === 'pen') return; // daar beheert de timer het lang drukken
       const c = celVan(e);
-      if (c !== null) geef(logica.rechts(c));
+      if (c === null) return;
+      const ev = logica.rechts(c);
+      stop(); // geen timer of loslaten meer na een rechtsklik
+      geef(ev);
     });
   }
 

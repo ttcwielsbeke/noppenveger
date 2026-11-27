@@ -57,3 +57,25 @@ test('een nieuwe druk begint schoon', () => {
   d.neer(2, 1000);
   assert.deepStrictEqual(d.op(2, 1100), { soort: 'tik', cel: 2 });
 });
+
+test('rechtsklik na een lang drukken geeft geen tweede lang', () => {
+  const d = NV.drukLogica({ langMs: 450 });
+  d.neer(7, 1000);
+  assert.deepStrictEqual(d.tik(1450), { soort: 'lang', cel: 7 });
+  assert.strictEqual(d.rechts(7), null);
+});
+
+test('rechtsklik tijdens een druk (ctrl-klik) geeft lang en geen tik of tweede lang', () => {
+  const d = NV.drukLogica({ langMs: 450 });
+  d.neer(7, 1000);
+  assert.deepStrictEqual(d.rechts(7), { soort: 'lang', cel: 7 });
+  assert.strictEqual(d.tik(1600), null);
+  assert.strictEqual(d.op(7, 1700), null);
+});
+
+test('na een lang geeft een nieuw gebaar weer gewoon een tik', () => {
+  const d = NV.drukLogica({ langMs: 450 });
+  d.neer(7, 0); d.tik(500);
+  d.neer(7, 1000);
+  assert.deepStrictEqual(d.op(7, 1100), { soort: 'tik', cel: 7 });
+});
