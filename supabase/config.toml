@@ -1,0 +1,7 @@
+# Enkel voor `supabase functions deploy` vanuit deze map (ontwerp §9).
+# Het project zelf is het gedeelde clubproject: --project-ref aqaikstibteqcdgxtuiw.
+project_id = "noppenveger"
+
+[functions.noppenveger]
+# De anon-sleutel is publiek; de beveiliging zit in de opslag en de herberekening (zoals NOPPENLADDER).
+verify_jwt = false
