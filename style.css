@@ -1,0 +1,7 @@
+/* ============================================================
+   NOPPENVEGER — wat eigen is aan dit spel
+   Alles wat gedeeld is (kleuren, knoppen, HUD, erelijst, ticker)
+   komt uit kit/tokens.css en kit/arcade.css. Pas de kit niet in
+   dit spel aan: dat gebeurt in de hub en wordt met
+   tools/sync-kit.py overgezet.
+   ============================================================ */
