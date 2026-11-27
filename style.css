@@ -4,4 +4,291 @@
    komt uit kit/tokens.css en kit/arcade.css. Pas de kit niet in
    dit spel aan: dat gebeurt in de hub en wordt met
    tools/sync-kit.py overgezet.
+
+   Verwachte opbouw (app.js / index.html, taak 10):
+     #app(.spelen)
+       #hud › .hudbox#hud-tijd   › .digits#tijd
+             › .hudbox#hud-ballen › i.balicoon + .digits#ballen
+             › .hudbox#hud-niveau › .niveau#niveau
+       #stage › #bordvak › #raster      ← NV.maakRaster(#raster, …)
+              › canvas#fx               ← NV.maakFx(#fx)
+              › p.melding               ← "ballenkar leeg!" e.d.
+              › .overlay …              ← titel, einde, erelijst
+       #modi › button.modus#btnTik(.on) + button.modus#btnBal
+       #ticker                          ← weg tijdens het spelen (#app.spelen)
+     Titelscherm: .niveaus › button.niv(.on) × 6, p.niv-info, p.klassement
+
+   Ruimte op het kleinste scherm (360 × 640, niveau A 12 × 16):
+     hoogte: body 2 × 10 · HUD 40 · 8 · speelveld 520 · 8 · TIK/BAL 44 = 640
+     breedte: #app = 96vw = 345,6 (body opzij 6 px) · chroomrand 2 × 3 → 339,6
+     cel = min(floor(339,6/12), floor(514/16)) = min(28, 32) = 28 px
+     → bord 336 × 448, past zonder scrollen; de ticker is er dan weg.
    ============================================================ */
+
+/* ---------- het frame vult de hoogte; het speelveld krijgt wat overblijft ---------- */
+#app{
+  height:calc(100vh - 20px);
+  height:min(calc(100dvh - 20px), 880px);
+}
+#stage{ flex:1 1 0; min-height:0; }
+#app.spelen #ticker{ display:none; }   /* geen ticker tijdens het spelen (ontwerp §3.1) */
+
+/* op smalle schermen ruimte laten voor #mute rechtsboven */
+@media (max-width:560px){
+  #hud{ margin-right:38px; }
+}
+/* smalle gsm: minder rand opzij, dan krijgt het bord de breedte (96vw van de kit) */
+@media (max-width:400px){
+  body{ padding-left:6px; padding-right:6px; }
+}
+
+/* ---------- HUD: tijd, ballen over, niveau (compact) ---------- */
+#hud{ flex:0 0 auto; }
+#hud .hudbox{ min-height:40px; padding:4px 7px; gap:6px; }
+#hud-tijd{ flex:1.4; }
+#hud-ballen{ flex:1; }
+#hud-niveau{ flex:0 0 auto; min-width:48px; justify-content:center; }
+.niveau{
+  font-size:13px; color:var(--gold); letter-spacing:1px;
+  text-shadow:2px 2px 0 var(--gold-shadow);
+}
+
+/* ---------- een pingpongbal als icoon (HUD, knop BAL, 3-sterren bal) ---------- */
+.balicoon{
+  display:inline-block; flex:0 0 auto;
+  width:16px; height:16px; border-radius:50%;
+  background:radial-gradient(circle at 34% 30%, #fff 0 22%, #f4f4f4 45%, #c5cfdb 100%);
+  box-shadow:0 0 0 2px var(--ink), 0 2px 0 2px rgba(0,0,0,.35);
+}
+.balicoon.oranje{   /* 3-sterren bal: nooit een bal fout gelegd */
+  background:radial-gradient(circle at 34% 30%, #ffd2a6 0 20%, #ef7d18 52%, #b25500 100%);
+}
+
+/* ---------- het bordvak: de ruimte die het raster mag innemen ---------- */
+#bordvak{
+  position:absolute; inset:0; z-index:1;   /* boven het vignet van de kit */
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden;
+}
+#fx{
+  position:absolute; inset:0; z-index:3;
+  width:100%; height:100%; display:block;
+  pointer-events:none;
+}
+
+/* ---------- de tafel: raster van cellen ---------- */
+/* --cols, --rows, --cel en --n1…--n8 zet render.js op het raster zelf */
+.raster{
+  --cel:28px;
+  --tafel:#1f4fa3;          /* TTCW.world.table */
+  --kaal:#0b1e44;           /* open cel: kale tafel, donker genoeg voor alle acht getallen */
+  --lijn:#f4f4f4;           /* witte lijnen */
+  --lijndik:2px;
+  position:relative; z-index:0;            /* eigen stapel: net en lijnen tussen cel en inhoud */
+  display:grid;
+  grid-template-columns:repeat(var(--cols), var(--cel));
+  grid-template-rows:repeat(var(--rows), var(--cel));
+  background:var(--tafel);
+  border-radius:3px;
+  box-shadow:0 0 0 3px var(--ink), 0 6px 0 3px rgba(2,19,43,.75), 0 10px 18px rgba(0,0,0,.45);
+
+  /* invoer.js leest aanwijzergebeurtenissen: geen scrollen, zoomen, selecteren of menu */
+  touch-action:none;
+  user-select:none; -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  cursor:pointer;
+}
+
+/* witte lijnen: de rand rond de tafel en de middenlijn in de lengte */
+.raster::before{
+  content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
+  border:var(--lijndik) solid var(--lijn); border-radius:3px;
+  background:linear-gradient(var(--lijn), var(--lijn)) no-repeat 50% 0 / 2px 100%;
+  background-origin:border-box;            /* 50 % = het midden van de hele tafel */
+  opacity:.9;
+}
+/* het net dwars over het midden: tussen de twee middelste rijen,
+   bij een oneven aantal rijen door het midden van de middelste rij */
+.raster::after{
+  content:''; position:absolute; z-index:1; pointer-events:none;
+  left:-4px; right:-4px; height:6px;
+  top:calc(50% - 3px);                     /* het raster is exact rows × cel hoog */
+  background:
+    linear-gradient(var(--lijn), var(--lijn)) no-repeat 0 0 / 100% 2px,                  /* witte netband */
+    repeating-linear-gradient(90deg, rgba(244,244,244,.55) 0 1px, transparent 1px 4px),  /* mazen */
+    rgba(2,19,43,.55);
+  border-left:3px solid #2a2f36; border-right:3px solid #2a2f36;                         /* netpaaltjes */
+  box-shadow:0 2px 0 rgba(0,0,0,.35);
+}
+
+/* ---------- een cel ---------- */
+/* dicht: een verhoogd stukje tafelblad. Elke gesloten cel is exact <div class="cel" data-i>:
+   alles hieronder hangt enkel aan de klasse, nooit aan iets anders. */
+.cel{
+  display:grid; place-items:center;
+  width:var(--cel); height:var(--cel);
+  background:var(--tafel);
+  box-shadow:
+    inset 0 0 0 1px rgba(2,19,43,.45),
+    inset 2px 2px 0 1px rgba(255,255,255,.18),
+    inset -2px -2px 0 1px rgba(2,19,43,.32);
+}
+@media (hover:hover){
+  .cel:not(.open):not(.blad):not(.fouteBal):hover{ background:#2a5cb3; }
+}
+.cel:not(.open):active{ background:#1a4590; }
+
+/* open: kale tafel, verzonken */
+.cel.open, .cel.blad, .cel.fouteBal{
+  background:var(--kaal);
+  box-shadow:inset 0 0 0 1px rgba(158,212,255,.10), inset 0 2px 3px rgba(0,0,0,.45);
+}
+.cel.open{ animation:nv-open .16s ease-out; }
+@keyframes nv-open{ from{ background:#2c64c4; } to{ background:var(--kaal); } }
+
+/* de getallen: inhoud boven het net en de lijnen */
+.cel b{
+  position:relative; z-index:2;
+  font-family:var(--px); font-weight:400;
+  font-size:calc(var(--cel) * .5); line-height:1;
+  padding-left:calc(var(--cel) * .06);       /* Press Start 2P staat iets links in zijn vak */
+  text-shadow:1px 1px 0 #000;
+}
+.cel.n1 b{ color:var(--n1, #0092d6); }
+.cel.n2 b{ color:var(--n2, #78be20); }
+.cel.n3 b{ color:var(--n3, #e30613); }
+.cel.n4 b{ color:var(--n4, #c39bff); }
+.cel.n5 b{ color:var(--n5, #ff8a1f); }
+.cel.n6 b{ color:var(--n6, #18b0be); }
+.cel.n7 b{ color:var(--n7, #ffd23f); }
+.cel.n8 b{ color:var(--n8, #e8eef6); }
+
+/* ---------- de bal: witte pingpongbal op het tafelblad ---------- */
+.cel.bal::before, .cel.fouteBal::before{
+  content:''; position:relative; z-index:2; grid-area:1 / 1;
+  width:calc(var(--cel) * .58); height:calc(var(--cel) * .58); border-radius:50%;
+  background:radial-gradient(circle at 34% 30%, #fff 0 20%, #f4f4f4 44%, #c5cfdb 100%);
+  box-shadow:0 0 0 1.5px var(--ink), 1px 3px 0 1px rgba(2,19,43,.45);
+}
+.cel.bal::before{ animation:nv-bal .2s ease-out; }
+@keyframes nv-bal{ 0%{ transform:translateY(-35%) scale(.8); } 60%{ transform:translateY(4%); } 100%{ transform:none; } }
+
+/* ---------- bal in het net: een balletje gevangen in een stukje net ---------- */
+.cel.fouteBal::before{
+  width:calc(var(--cel) * .46); height:calc(var(--cel) * .46);
+  transform:translateY(-12%);
+}
+.cel.fouteBal::after{
+  content:''; position:relative; z-index:3; grid-area:1 / 1; align-self:end;
+  width:calc(var(--cel) * .86); height:calc(var(--cel) * .5);
+  margin-bottom:calc(var(--cel) * .08);
+  background:
+    linear-gradient(var(--lijn), var(--lijn)) no-repeat 0 0 / 100% 2px,
+    repeating-linear-gradient(45deg, rgba(244,244,244,.8) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(-45deg, rgba(244,244,244,.8) 0 1px, transparent 1px 4px);
+  border-left:2px solid #2a2f36; border-right:2px solid #2a2f36;
+}
+
+/* ---------- het noppenblad: rood rubber vol noppen, met de steel ---------- */
+.cel.blad::before{
+  content:''; position:relative; z-index:3;   /* het blad boven zijn steel */ grid-area:1 / 1;
+  width:calc(var(--cel) * .62); height:calc(var(--cel) * .62); border-radius:50%;
+  margin-bottom:calc(var(--cel) * .22);
+  background:
+    radial-gradient(circle, #f0716a 0 30%, transparent 38%) 0 0 / calc(var(--cel) * .12) calc(var(--cel) * .12),
+    #c8242a;
+  box-shadow:0 0 0 1.5px var(--ink), inset -1px -2px 0 rgba(93,14,17,.6);
+}
+.cel.blad::after{   /* steel */
+  content:''; position:relative; z-index:2; grid-area:1 / 1; align-self:end;
+  width:calc(var(--cel) * .16); height:calc(var(--cel) * .3);
+  margin-bottom:calc(var(--cel) * .06);
+  background:linear-gradient(90deg, #a36d36, #8a5a2b 60%, #6d4520);
+  border-radius:0 0 2px 2px;
+  box-shadow:0 0 0 1.5px var(--ink);
+}
+/* het blad dat je raakte: goud lichtend vlak, zodat je meteen ziet welk */
+.cel.geraakt{
+  background:radial-gradient(circle, #fff3cf 0 25%, var(--gold) 60%, #e0a800 100%);
+  box-shadow:inset 0 0 0 2px var(--ink);
+  animation:nv-geraakt .45s ease-out;
+}
+@keyframes nv-geraakt{ 0%{ filter:brightness(2); } 100%{ filter:none; } }
+
+/* ---------- korte melding boven het bord ("ballenkar leeg!", "opslag…") ---------- */
+.melding{
+  position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:3; margin:0;
+  max-width:calc(100% - 20px);
+  padding:6px 9px; font-family:var(--px); font-size:8px; line-height:1.6; color:var(--gold);
+  text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  background:rgba(2,19,43,.88); border:2px solid var(--gold); border-radius:var(--radius-sm);
+  pointer-events:none;
+  animation:nv-melding .2s ease-out;
+}
+@keyframes nv-melding{ from{ opacity:0; transform:translate(-50%, -6px); } to{ opacity:1; transform:translateX(-50%); } }
+
+/* ---------- TIK en BAL: welke modus actief is, licht op (geen rode knoppen) ---------- */
+#modi{ display:flex; gap:7px; flex:0 0 auto; }
+.modus{
+  flex:1 1 0; min-width:0; min-height:44px;
+  display:flex; align-items:center; justify-content:center; gap:9px;
+  font-family:var(--px); font-size:12px; letter-spacing:1px; color:var(--text-soft); cursor:pointer;
+  background:linear-gradient(#2a6fbe, #134a8c 55%, var(--blue-deep));
+  border:3px solid #4b86c8; border-radius:var(--radius-md);
+  box-shadow:0 4px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.2);
+  touch-action:manipulation;
+  transition:transform .07s, box-shadow .07s;
+}
+.modus:active{ transform:translateY(4px); box-shadow:0 0 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.2); }
+.modus.on, .modus[aria-pressed="true"]{
+  color:var(--well-edge);
+  background:linear-gradient(#fff0a8, var(--gold) 55%, #d9a800);
+  border-color:#fff3cf;
+  box-shadow:0 4px 0 var(--gold-shadow), inset 0 2px 0 rgba(255,255,255,.6), 0 0 12px rgba(255,210,63,.45);
+}
+.modus.on:active, .modus[aria-pressed="true"]:active{ box-shadow:0 0 0 var(--gold-shadow), inset 0 2px 0 rgba(255,255,255,.6); }
+.modus .balicoon{ width:14px; height:14px; }
+#modi.uit .modus{ opacity:.4; cursor:default; }
+
+/* ---------- titelscherm: de zes niveaus, het gekozen licht op ---------- */
+.niveaus{ display:flex; gap:5px; justify-content:center; flex-wrap:nowrap; }
+.niv{
+  flex:0 0 auto; width:42px; min-height:36px; padding:0;
+  font-family:var(--px); font-size:10px; color:#9dc0e0; cursor:pointer;
+  background:#0d2f57; border:2px solid #2b5c94; border-radius:7px;
+  box-shadow:0 3px 0 var(--ink);
+}
+@media (hover:hover){ .niv:hover{ color:#cfe9ff; border-color:#4b86c8; } }
+.niv.on, .niv[aria-pressed="true"]{
+  color:var(--well-edge); background:linear-gradient(#ffe37a, var(--gold)); border-color:#fff3cf;
+  box-shadow:0 3px 0 var(--gold-shadow), 0 0 10px rgba(255,210,63,.4);
+}
+.niv-info{ font-size:7px; line-height:1.8; color:var(--text-dim); }
+.niv-info b{ color:var(--text-soft); font-weight:400; }
+
+/* "jouw klassement": het hoogste niveau dat je op dit toestel uitspeelde */
+.klassement{ font-size:8px; line-height:1.8; color:var(--text-dim); }
+.klassement b{ color:var(--gold); font-weight:400; }
+.klassement.geen b{ color:var(--text-dim); font-style:italic; }
+
+/* eindscherm: de tijd met de 3-sterren bal ernaast */
+.tijdrij{ display:flex; align-items:center; justify-content:center; gap:10px; }
+.tijdrij .balicoon{ width:22px; height:22px; }
+.stijg{ font-size:10px; color:var(--gold); text-shadow:2px 2px 0 var(--gold-shadow); line-height:1.6; }
+
+/* ---------- schermen: lange inhoud bovenaan niet afsnijden ---------- */
+.overlay{ justify-content:center; justify-content:safe center; }
+
+/* ---------- laag scherm (liggende gsm): alles compacter ---------- */
+@media (max-height:520px){
+  #app{ gap:5px; }
+  #hud .hudbox{ min-height:32px; padding:2px 6px; }
+  #hud .digits{ font-size:12px; padding:3px 2px 2px; }
+  .modus{ min-height:34px; font-size:10px; }
+  .overlay{ gap:6px; padding:8px 14px; }
+}
+
+/* ---------- minder beweging: de kit zet animaties al uit; hier enkel de knopsprong ---------- */
+@media (prefers-reduced-motion:reduce){
+  .modus:active{ transform:none; }
+}
