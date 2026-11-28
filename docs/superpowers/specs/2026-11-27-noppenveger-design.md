@@ -63,12 +63,13 @@ Succes =
    de rode knop SPELEN, ERELIJST als ghost-knop, clublogo + Spotit. Daaronder **"jouw klassement"**: het hoogste
    niveau dat je op dit toestel ooit uitspeelde (of "nog geen klassement").
 2. **Speelveld**: bovenaan de HUD met tijd, ballen over, en het niveau. Het bord is een tafel van bovenaf: blauw
-   blad (`#1f4fa3`), witte lijnen, het net dwars over het midden. Een gesloten cel is blad, een open cel is kale tafel.
+   blad (`#1f4fa3`), witte lijnen, het net dwars over het midden. Een gesloten cel is blad, een open cel is een donkere, verzonken vlek (`#0b1e44`): op het tafelblauw zelf
+   zijn de clubkleuren blauw en rood niet leesbaar. Goedgekeurd door Jo op 2026-11-28.
    Onderaan twee knoppen: **TIK** en **BAL** (welke modus actief is, licht op).
 3. **De opslag**: de eerste tik is altijd veilig en is altijd een 0, dus er gaat meteen een stuk open.
    De klok start als dat eerste stuk opengaat (na het antwoord van de server, §4.1).
-4. **Getallen in clubkleuren**: 1 blauw `#0092d6`, 2 groen `#78be20`, 3 rood `#e30613`, 4–8 donkerdere tinten
-   (de bouwer kiest ze; leesbaar op het tafelblauw is de eis).
+4. **Getallen in clubkleuren**: 1 blauw `#0092d6`, 2 groen `#78be20`, 3 rood `#e30613`, 4–8 lichtere tinten
+   (de bouwer koos ze; leesbaar op de donkere open cel is de eis).
 5. **Ballen**: je hebt er precies zoveel als er bladen zijn. Is de ballenkar leeg, dan kan je geen bal meer leggen
    ("ballenkar leeg!"). Een bal leg en haal je weg met: de BAL-modus en tikken, **lang drukken** (in beide modi), of
    **rechtsklik** op de computer. Een cel met een bal kan je niet openen.
