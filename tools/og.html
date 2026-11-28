@@ -7,65 +7,190 @@
 <style>
   body{ background:#0d1b2c; color:#cfe9ff; font:13px/1.6 system-ui, sans-serif; margin:0; padding:20px; }
   #out{ width:100%; max-width:1200px; border:2px solid #2f7fd4; border-radius:8px; display:block; }
-  #stage{ position:absolute; left:-9999px; top:0; width:460px; height:860px; border:0; }
   #log{ margin-top:12px; font-family:ui-monospace, monospace; color:#9bff6e; }
 </style>
 </head>
 <body>
 <h1>og:image generator</h1>
-<p>Laat het echte spel even lopen in een verborgen iframe en zet het in een kaart van 1200×630.
+<p>Speelt met de echte spelcode (<code>bord.js</code>, <code>spel.js</code>) een half C-bord met een vaste oefenseed
+  en tekent dat op een kaart van 1200×630, met de maten en kleuren van <code>style.css</code>.
   Draait <code>python ../kit/tools/ogsave.py</code> vanuit de map van het spel (poort 8124), dan wordt <code>og.jpg</code> meteen
   in de repo geschreven. Hou dit tabblad zichtbaar terwijl het tekent.</p>
 <canvas id="out" width="1200" height="630"></canvas>
 <div id="log">bezig…</div>
-<iframe id="stage" src="../index.html"></iframe>
 
 <script src="../kit/tokens.js"></script>
+<script src="../config.js"></script>
+<script src="../rng.js"></script>
+<script src="../bord.js"></script>
+<script src="../spel.js"></script>
+<script src="../render.js"></script>
 <script>
-const W = 1200, H = 630, T = TTCW;
-const c = document.getElementById('out').getContext('2d');
+const W = 1200, H = 630, T = TTCW, C = T.c;
+const out = document.getElementById('out');
+const c = out.getContext('2d');
 const log = m => document.getElementById('log').textContent = m;
-const wait = ms => new Promise(r => setTimeout(r, ms));
 const img = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 
-/* ---------- PAS AAN: zet het spel op een mooie stand ---------- */
-async function pose(win){
-  win.document.getElementById('btnStart').click();
-  await wait(2500);
-}
-const LOGO = ['NOPPENVEGER', ''];
+/* ---------- de stand op de kaart: een half gespeeld C-bord, met de echte spelcode ---------- */
+const SEED = 'og-noppenveger-oefen';    // vaste oefenseed: de kaart ziet er elke keer hetzelfde uit
+const NIVEAU = 'C';
+const TIJD = '47,3';
+const LOGO = ['NOPPEN', 'VEGER'];       // twee regels, zoals op het titelscherm: één regel past niet op 1200 px
 const SUB  = 'het videospel van TTC Wielsbeke-Spotit';
+const TAG  = ['Veeg de sporthal vrij zonder', 'op een noppenblad te tikken.'];
+const GETAL = NV.GETAL_KLEUR;
 
-async function run(){
-  await document.fonts.load('40px "Press Start 2P"');
-  const fr = document.getElementById('stage');
-  await new Promise(r => fr.contentDocument.readyState === 'complete' ? r() : fr.onload = r);
-  await pose(fr.contentWindow);
-  const game = fr.contentDocument.getElementById('game');
+// veilige cellen openen (naast een open getal, in indexvolgorde) tot ±60 % van het werk gedaan is,
+// en ballen leggen op bladen die aan een open cel grenzen, tot er 14 liggen
+function speelHalf() {
+  const nv = NV_CONFIG.game.niveaus[NIVEAU];
+  const eerste = 4 * nv.cols + 5;
+  const bord = NV.alsBord(NV.maakBord(SEED, NIVEAU, eerste));
+  const ronde = NV.startRonde(bord, eerste);
+  const n = bord.cols * bord.rows, doel = Math.floor(ronde.doel * 0.6);
+  let vooruit = true;
+  while (vooruit && ronde.open < doel) {
+    vooruit = false;
+    for (let i = 0; i < n && ronde.open < doel; i++) {
+      if (NV.isOpen(ronde, i) || bord.isBlad(i)) continue;
+      if (NV.buren(bord.cols, bord.rows, i).some(b => NV.getal(ronde, b) > 0)) { NV.open(ronde, i); vooruit = true; }
+    }
+  }
+  let ballen = 0;
+  for (let i = 0; i < n && ballen < 14; i++) {
+    if (bord.isBlad(i) && NV.buren(bord.cols, bord.rows, i).some(b => NV.isOpen(ronde, b)) && NV.bal(ronde, i) === 'gelegd') ballen++;
+  }
+  return { bord, ronde };
+}
+
+/* ---------- tekenen zoals style.css en kit/arcade.css ---------- */
+function rrect(x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function hudbox(x, y, w, h) {
+  const g = c.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, '#3f93e0'); g.addColorStop(.55, '#14539d'); g.addColorStop(1, C.blue);
+  rrect(x, y, w, h, 8); c.fillStyle = g; c.fill();
+  c.lineWidth = 3; c.strokeStyle = C.chrome; c.stroke();
+}
+function well(x, y, w, h) {
+  c.fillStyle = '#06203f'; c.fillRect(x, y, w, h);
+  c.lineWidth = 2; c.strokeStyle = '#04162c'; c.strokeRect(x + 1, y + 1, w - 2, h - 2);
+}
+// pingpongbal: .balicoon en de bal op het bord
+function balIcoon(cx, cy, r) {
+  c.beginPath(); c.arc(cx, cy, r + 1.5, 0, 7); c.fillStyle = C.ink; c.fill();
+  const g = c.createRadialGradient(cx - r * .32, cy - r * .4, 0, cx - r * .32, cy - r * .4, r * 1.5);
+  g.addColorStop(0, '#fff'); g.addColorStop(.22, '#fff'); g.addColorStop(.45, '#f4f4f4'); g.addColorStop(1, '#c5cfdb');
+  c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fillStyle = g; c.fill();
+}
+// de HUD: tijd, ballen over, niveau
+function drawHud(x, y, w, h, ballenOver) {
+  const gap = 6, w1 = Math.round(w * .42), w2 = Math.round(w * .30), w3 = w - w1 - w2 - gap * 2;
+  c.textBaseline = 'middle'; c.textAlign = 'center';
+  hudbox(x, y, w1, h); well(x + 9, y + 8, w1 - 18, h - 16);
+  c.font = '15px ' + T.font; c.fillStyle = '#bfe4ff';
+  c.shadowColor = 'rgba(120,200,255,.7)'; c.shadowBlur = 6; c.fillText(TIJD, x + w1 / 2, y + h / 2 + 1); c.shadowBlur = 0;
+  const bx = x + w1 + gap;
+  hudbox(bx, y, w2, h); balIcoon(bx + 18, y + h / 2, 8);
+  well(bx + 32, y + 8, w2 - 40, h - 16);
+  c.font = '15px ' + T.font; c.fillStyle = '#bfe4ff'; c.fillText(String(ballenOver), bx + 32 + (w2 - 40) / 2, y + h / 2 + 1);
+  const nx = bx + w2 + gap;
+  hudbox(nx, y, w3, h);
+  c.font = '13px ' + T.font; T.shadowText(c, NIVEAU, nx + w3 / 2, y + h / 2 + 1, C.gold, '#7a5b00', 2);
+  c.textAlign = 'left';
+}
+
+function drawBord(bx, by, s, ronde, bord) {
+  const cols = bord.cols, rows = bord.rows, bw = cols * s, bh = rows * s;
+  // schaduw en ink-rand rond de tafel
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(bx - 3, by + 7, bw + 6, bh + 6);
+  c.fillStyle = 'rgba(2,19,43,.75)'; c.fillRect(bx - 3, by + 3, bw + 6, bh + 6);
+  c.fillStyle = C.ink; c.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
+  c.fillStyle = '#1f4fa3'; c.fillRect(bx, by, bw, bh);
+
+  for (let i = 0; i < cols * rows; i++) {
+    const x = bx + (i % cols) * s, y = by + Math.floor(i / cols) * s;
+    if (NV.isOpen(ronde, i)) {         // open: kale tafel, verzonken
+      c.fillStyle = '#0b1e44'; c.fillRect(x, y, s, s);
+      c.strokeStyle = 'rgba(158,212,255,.10)'; c.lineWidth = 1; c.strokeRect(x + .5, y + .5, s - 1, s - 1);
+      const g = c.createLinearGradient(0, y, 0, y + 3);
+      g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(x, y + 1, s, 3);
+    } else {                           // dicht: verhoogd stukje tafelblad
+      c.fillStyle = '#1f4fa3'; c.fillRect(x, y, s, s);
+      c.strokeStyle = 'rgba(2,19,43,.45)'; c.lineWidth = 1; c.strokeRect(x + .5, y + .5, s - 1, s - 1);
+      c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x + 1, y + 1, s - 2, 2); c.fillRect(x + 1, y + 1, 2, s - 2);
+      c.fillStyle = 'rgba(2,19,43,.32)'; c.fillRect(x + 1, y + s - 3, s - 2, 2); c.fillRect(x + s - 3, y + 1, 2, s - 2);
+    }
+  }
+  // witte lijnen: de rand en de middenlijn in de lengte
+  c.globalAlpha = .9; c.fillStyle = '#f4f4f4';
+  c.fillRect(bx, by, bw, 2); c.fillRect(bx, by + bh - 2, bw, 2); c.fillRect(bx, by, 2, bh); c.fillRect(bx + bw - 2, by, 2, bh);
+  c.fillRect(bx + bw / 2 - 1, by, 2, bh); c.globalAlpha = 1;
+  // het net dwars over het midden, met netpaaltjes
+  const ny = by + bh / 2 - 3;
+  c.fillStyle = 'rgba(2,19,43,.55)'; c.fillRect(bx - 4, ny, bw + 8, 6);
+  c.fillStyle = 'rgba(244,244,244,.55)'; for (let x = bx; x < bx + bw; x += 4) c.fillRect(x, ny, 1, 6);
+  c.fillStyle = '#f4f4f4'; c.fillRect(bx - 4, ny, bw + 8, 2);
+  c.fillStyle = '#2a2f36'; c.fillRect(bx - 4, ny, 3, 6); c.fillRect(bx + bw + 1, ny, 3, 6);
+
+  // getallen en ballen boven de lijnen en het net
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let i = 0; i < cols * rows; i++) {
+    const cx = bx + (i % cols) * s + s / 2, cy = by + Math.floor(i / cols) * s + s / 2;
+    const g = NV.getal(ronde, i);
+    if (g) {
+      c.font = Math.round(s * .5) + 'px ' + T.font;
+      const px = cx + s * .06;
+      c.fillStyle = '#000'; c.fillText(String(g), px + 1, cy + 2);
+      c.fillStyle = GETAL[g]; c.fillText(String(g), px, cy + 1);
+    } else if (NV.heeftBal(ronde, i)) {
+      const r = s * .29;
+      c.beginPath(); c.arc(cx + 1, cy + 3, r + 1.5, 0, 7); c.fillStyle = 'rgba(2,19,43,.45)'; c.fill();
+      balIcoon(cx, cy, r);
+    }
+  }
+  c.textAlign = 'left';
+}
+
+async function run() {
+  await Promise.all([document.fonts.load('76px "Press Start 2P"'), document.fonts.load('15px "Press Start 2P"')]);
+  const { bord, ronde } = speelHalf();
 
   // achtergrond: dezelfde gloed als het spel
   const g = c.createRadialGradient(330, 300, 40, 330, 300, 900);
   g.addColorStop(0, '#1f6cc0'); g.addColorStop(.45, '#0f488a'); g.addColorStop(1, '#05203f');
   c.fillStyle = g; c.fillRect(0, 0, W, H);
 
-  // het spel links, in een chroomkader
-  const gh = 540, gw = gh * game.width / game.height, gx = 60, gy = 45;
-  c.fillStyle = T.c.chrome; c.fillRect(gx - 6, gy - 6, gw + 12, gh + 12);
-  c.drawImage(game, gx, gy, gw, gh);
+  // het spel links, in een chroomkader: HUD bovenaan, het bord eronder
+  const s = 32, bw = bord.cols * s, bh = bord.rows * s;
+  const pad = 14, hudH = 46, gw = bw + pad * 2, gh = pad + hudH + 14 + bh + pad;
+  const gx = 60, gy = Math.round((H - 26 - gh) / 2);
+  c.fillStyle = C.chrome; c.fillRect(gx - 6, gy - 6, gw + 12, gh + 12);
+  c.fillStyle = C.blueDeep; c.fillRect(gx, gy, gw, gh);
+  drawHud(gx + pad, gy + pad, bw, hudH, ronde.ballenOver);
+  drawBord(gx + pad, gy + pad + hudH + 14, s, ronde, bord);
 
-  // logo rechts: rood en goud met harde schaduw
+  // spelnaam rechts: rood en goud met harde schaduw, zoals op het titelscherm
   const x = gx + gw + 70;
-  c.font = '64px "Press Start 2P"'; c.textBaseline = 'top';
-  T.shadowText(c, LOGO[0], x, 150, T.c.red, T.c.redShadow, 5);
-  T.shadowText(c, LOGO[1], x, 240, T.c.gold, '#7a5b00', 5);
-  c.font = '18px "Press Start 2P"'; c.fillStyle = '#bcd8f5'; c.fillText(SUB, x, 350);
+  c.textAlign = 'left'; c.textBaseline = 'top';
+  c.font = '76px ' + T.font;
+  T.shadowText(c, LOGO[0], x, 70, C.red, C.redShadow, 5);
+  T.shadowText(c, LOGO[1], x, 160, C.gold, '#7a5b00', 5);
+  c.font = '16px ' + T.font; c.fillStyle = '#bcd8f5';
+  c.fillText(SUB, x, 275);
+  c.fillText(TAG[0], x, 322); c.fillText(TAG[1], x, 352);
 
   // clublogo en de drie strepen
   const logo = await img('../kit/logo/clublogo.png');
-  if (logo){ c.fillStyle = '#fff'; c.fillRect(x, 410, 230, 133); c.drawImage(logo, x + 8, 414, 214, 124); }
+  if (logo){ c.fillStyle = '#fff'; c.fillRect(x, 420, 230, 133); c.drawImage(logo, x + 8, 424, 214, 124); }
   T.stripes(c, 0, H - 26, W, 6, 2);
 
-  const blob = await new Promise(r => document.getElementById('out').toBlob(r, 'image/jpeg', .9));
+  const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', .9));
   try {
     const res = await fetch('http://127.0.0.1:8124/og.jpg', { method: 'POST', body: blob });
     log('KLAAR — ' + await res.text());
