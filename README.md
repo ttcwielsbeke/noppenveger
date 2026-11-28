@@ -82,8 +82,10 @@ niet tegengehouden wordt:
 | een ronde twee keer insturen, of die van een ander | **ja** | een `game_id` kan maar één keer ingestuurd worden |
 | onder iemands naam spelen | **ja** | naam hoort bij het toestel (toestelgeheim, zoals NOPPENLADDER) |
 | schrijven of wissen met de publieke sleutel | **ja** | RLS: het publiek mag enkel lezen; enkel de functie schrijft |
-| het bord uit het geheugen lezen met de ontwikkelaarstools | **moeilijker, niet onmogelijk** | het spel verstopt wat het kan, en wie verdacht snel is, krijgt een vlag voor Jo |
+| het bord uit het geheugen lezen met de ontwikkelaarstools | **moeilijker, niet onmogelijk** | het spel verstopt wat het kan, en wie verdacht snel is, krijgt een vlag voor Jo (zie hieronder) |
 | een bot die het bord leest en tikt | **nee, wel gevlagd** | niet te onderscheiden van een snelle speler; Jo zet zo iemand op robot |
+
+**Wat een handige programmeur wel kan.** Het bord moet in de browser gemaakt worden, dus het spel kan het nooit volledig verstoppen: een handige programmeur kan het bord toch achterhalen. Daar is geen sluitende verdediging tegen. Wat wel helpt, is de klokcontrole van de server (de opgegeven tijd moet kloppen met wat de server zelf zag) en de vlaggen die enkel Jo ziet (ontwerp §5.2 en §5.4): wie verdacht snel is, wordt bekeken en kan op robot gezet worden. Jo wist dit en heeft het op 2026-11-27 zo aanvaard: de erelijst is eerlijk tegen valsspelen met een verzonnen tijd, niet tegen elke slimme omweg.
 
 Zonder verbinding wordt een ronde een oefenronde met een lokale seed: speelbaar, op de lijst van het toestel, nooit
 naar de server. Met `?lokaal` in de url praat het spel helemaal niet met de server.
