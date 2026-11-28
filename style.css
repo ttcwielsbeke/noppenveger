@@ -7,7 +7,8 @@
 
    Verwachte opbouw (app.js / index.html, taak 10):
      #app(.spelen)
-       #hud › .hudbox#hud-tijd   › .digits#tijd
+       #hud › button.hudknop#btnStop      ← ✕, enkel tijdens het spelen
+            › .hudbox#hud-tijd   › .digits#tijd
              › .hudbox#hud-ballen › i.balicoon + .digits#ballen
              › .hudbox#hud-niveau › .niveau#niveau
        #stage › #bordvak › #raster      ← NV.maakRaster(#raster, …)
@@ -52,6 +53,18 @@
   font-size:13px; color:var(--gold); letter-spacing:1px;
   text-shadow:2px 2px 0 var(--gold-shadow);
 }
+/* ✕: weg uit een ronde, terug naar het menu. Blauw zoals de HUD (de enige rode knop is SPELEN);
+   enkel zichtbaar tijdens het spelen. */
+.hudknop{
+  flex:0 0 auto; width:40px; min-height:40px; padding:0; cursor:pointer;
+  font-family:var(--px); font-size:12px; line-height:1; color:#cfe9ff;
+  background:linear-gradient(#3f93e0, #14539d 55%, var(--blue));
+  border:var(--border) solid var(--chrome); border-radius:var(--radius-lg);
+  box-shadow:var(--gloss), var(--drop);
+  touch-action:manipulation;
+}
+.hudknop:active{ transform:translateY(2px); }
+#app:not(.spelen) .hudknop{ display:none; }
 
 /* ---------- een pingpongbal als icoon (HUD, knop BAL, 3-sterren bal) ---------- */
 .balicoon{
@@ -215,12 +228,12 @@
 }
 @keyframes nv-geraakt{ 0%{ filter:brightness(2); } 100%{ filter:none; } }
 
-/* ---------- korte melding boven het bord ("ballenkar leeg!", "opslag…") ---------- */
+/* ---------- korte melding boven het bord ("ballenkar leeg!", "opslag…", waarom een oefenronde) ---------- */
 .melding{
   position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:3; margin:0;
-  max-width:calc(100% - 20px);
+  width:max-content; max-width:calc(100% - 20px);   /* kort op één regel, lang ("herlaad de pagina…") op twee */
   padding:6px 9px; font-family:var(--px); font-size:8px; line-height:1.6; color:var(--gold);
-  text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  text-align:center; white-space:normal; overflow-wrap:break-word;
   background:rgba(2,19,43,.88); border:2px solid var(--gold); border-radius:var(--radius-sm);
   pointer-events:none;
   animation:nv-melding .2s ease-out;
@@ -279,18 +292,27 @@
 /* ---------- schermen: lange inhoud bovenaan niet afsnijden ---------- */
 .overlay{ justify-content:center; justify-content:safe center; }
 
+/* ---------- titelscherm op een kleine gsm (360 × 640): met het naamveld en de noot
+   "Eerst je naam" moet alles passen zonder scrollen ---------- */
+@media (max-height:700px){
+  #screen-title{ gap:6px; padding-top:10px; padding-bottom:10px; }
+  #screen-title .clubline{ gap:5px; margin-top:2px; }
+  #screen-title .clubline .club{ width:100px; }
+}
+
 /* ---------- laag scherm (liggende gsm): alles compacter ---------- */
 @media (max-height:520px){
   #app{ gap:5px; }
   #hud .hudbox{ min-height:32px; padding:2px 6px; }
   #hud .digits{ font-size:12px; padding:3px 2px 2px; }
+  .hudknop{ min-height:32px; width:34px; }
   .modus{ min-height:34px; font-size:10px; }
   .overlay{ gap:6px; padding:8px 14px; }
 }
 
 /* ---------- minder beweging: de kit zet animaties al uit; hier enkel de knopsprong ---------- */
 @media (prefers-reduced-motion:reduce){
-  .modus:active{ transform:none; }
+  .modus:active, .hudknop:active{ transform:none; }
 }
 
 /* ---------- erelijst: zes niveaus als tabs, de 3-sterren bal naast de tijd ---------- */

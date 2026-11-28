@@ -6,14 +6,20 @@
    Verstoppen (ontwerp §5.2): alles hier zit in één gesloten
    functie. Er komt niets op window bij (ook geen NV.app): de
    ronde, de kluis, game_id en de acties leven enkel hierbinnen.
-   De functies van de pure modules worden bij het laden één keer
-   vastgenomen, zodat een later vervangen NV.open uit de console
-   de ronde niet te pakken krijgt.
+   app.js neemt de functies van de pure modules bij het laden
+   één keer vast en roept daarna enkel die eigen verwijzingen
+   op: wie later NV.open vervangt, verandert niets aan app.js.
+   Dat is geen slot: de pure modules zoeken elkaar wel nog via NV
+   op (bv. NV.makeRng, NV.buren), dus wie vóór de eerste tik in de
+   console NV-functies vervangt, kan meer. Lastiger, niet
+   onmogelijk (§5.2).
 
    Verloop van een ronde (§3.2, §4.1, §7):
-     SPELEN → gesloten raster, modus TIK, klok op 0,0
+     SPELEN → gesloten raster, modus TIK, klok op 0,0; de functie
+       wordt alvast opgewarmd (board.opwarmen)
+     ✕ in de HUD → terug naar het menu, niets ingestuurd
      eerste tik → opslag bij de server (≤ opslagWachtMs), anders
-       oefenronde met een eigen seed → maakBord → seed weg →
+       oefenronde met een eigen seed (de melding zegt waarom) → maakBord → seed weg →
        kluis → startRonde → klok loopt (performance.now())
      elke actie die iets veranderde → [ms, soort, cel]
      verloren → noppenspeler, bladen bloot, "bal in het net"
@@ -26,7 +32,7 @@
   const NV = window.NV, CFG = window.NV_CONFIG, UI = window.TTCW.ui, T = NV.TEKSTEN;
   const GAME = CFG.game;
 
-  // vaste verwijzingen: één keer vastgenomen bij het laden
+  // eigen verwijzingen, één keer genomen bij het laden (zie boven: lastiger, geen slot)
   const maakBord = NV.maakBord, kluis = NV.kluis, startRonde = NV.startRonde;
   const openCel = NV.open, legBal = NV.bal, haalWeg = NV.weg, doeAkkoord = NV.akkoord;
   const getalVan = NV.getal, heeftBal = NV.heeftBal, isOpen = NV.isOpen, eindBeeld = NV.eindBeeld;
@@ -217,10 +223,19 @@
     zetModus('tik');
     hudNiveau(); hudTijd(0); hudBallen(nv.bladen);
     toon('spel');
+    // koude start en preflight nu al, niet op de eerste tik (die wacht hoogstens opslagWachtMs)
+    if (!LOKAAL) board.opwarmen();
   }
 
+  // ✕ in de HUD: weg uit de ronde, in elke fase. Er wordt niets ingestuurd; afbreken() verhoogt
+  // rondeNr, dus een opslag- of submit-antwoord dat nog onderweg is, verandert niets meer.
+  $('btnStop').addEventListener('click', () => { if (scherm === 'spel' || scherm === 'kijk') naarTitel(); });
+
+  // De venstermaat zegt enkel iets op een computer: op een gsm verschillen buiten- en binnenmaat
+  // door de adresbalk en het toetsenbord, en daar zijn geen ingedokte ontwikkelaarstools.
+  const fijneMuis = () => !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
   function meetVenster() {
-    if (waker) waker.venster(window.outerWidth, window.innerWidth, window.outerHeight, window.innerHeight);
+    if (waker && fijneMuis()) waker.venster(window.outerWidth, window.innerWidth, window.outerHeight, window.innerHeight);
   }
 
   // de eerste tik: opslag, bord maken, ronde starten
@@ -234,7 +249,7 @@
       try { antwoord = await board.opslag(niveau, cel); } catch (_) { antwoord = null; }
       if (mijn !== rondeNr) return;   // intussen een andere ronde
     }
-    let seed;
+    let seed, waarom = null;
     if (antwoord && antwoord.ok === true) {
       gameId = antwoord.game_id;
       seed = antwoord.seed;
@@ -242,6 +257,8 @@
     } else {
       seed = randomSeedHex();
       oefen = true;
+      // waarom: geen server (local, ?lokaal), een weigering ('rate', 'version', ...), of geen antwoord op tijd
+      waarom = LOKAAL || !board.remote ? 'lokaal' : (antwoord && antwoord.code) || null;
     }
     antwoord = null;                  // het antwoord (met de seed) niet bewaren
     let maak;
@@ -270,7 +287,7 @@
     }
     if (geopend.length > 1) fx.cascade(geopend);
     audio.open(geopend.length);
-    if (oefen) melding(T.meldingen.oefen, 2600); else geenMelding();
+    if (oefen) melding(T.meldingen.oefenMelding(waarom), waarom === 'version' ? 4500 : 2600); else geenMelding();
 
     start = nu();
     fase = 'bezig';
@@ -522,11 +539,18 @@
     });
     const ol = $('board');
     ol.textContent = '';
-    let rows = [];
+    $('bordNoot').classList.add('hidden');
+    let rows = [], bron = 'local';
     try {
-      rows = (bordVandaag ? await board.today(bordNiveau) : await board.allTime(bordNiveau)).rows || [];
+      const lijst = bordVandaag ? await board.today(bordNiveau) : await board.allTime(bordNiveau);
+      rows = lijst.rows || [];
+      bron = lijst.source;
     } catch (_) { rows = []; }
     if (mijn !== bordVraag) return;   // intussen een andere tab gekozen
+    // de clublijst lukte niet: niet verbergen dat dit enkel de tijden van dit toestel zijn
+    const terugval = board.remote && bron !== 'supabase';
+    $('bordNoot').textContent = terugval ? 'lijst van dit toestel' : '';
+    $('bordNoot').classList.toggle('hidden', !terugval);
     if (!rows.some((r) => !r.robot)) ol.appendChild(el('li', 'leeg', 'Nog niemand. Jij eerst?'));
     const mijnNaam = String(board.getName() || '').toLowerCase();
     let rang = 0;

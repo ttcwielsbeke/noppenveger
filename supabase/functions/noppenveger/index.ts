@@ -50,7 +50,9 @@ const MAX_RONDE_MS = G.NV_CONFIG.game.maxRondeMs;
 const MESSAGES = core.MESSAGES;
 
 const MAX_BODY = 131072;          // 128 KB: 3000 acties zijn ±60 KB
-const OPSLAG_PER_MINUUT = 30;     // tempo per IP (§6.1); te streng hindert wie snel herbegint
+// tempo per ip_hash (§6.1). Ruim: op de clubwifi of achter CGNAT delen veel gsm's één IP,
+// en te streng hindert wie snel herbegint. Een opwarmverzoek (leeg lichaam) telt niet: 400 vóór deze controle.
+const OPSLAG_PER_MINUUT = 120;
 const BEWAAR_MS = 2 * 24 * 3600 * 1000;   // veger_games ouder dan 2 dagen mogen weg
 const GAME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -231,6 +233,8 @@ async function opslag(req: Request, cors: Record<string, string>): Promise<Respo
 // ---------- POST …/submit: { game_id, name, secret, version, acties, tijdMs, devtools } ----------
 
 async function submit(req: Request, cors: Record<string, string>): Promise<Response> {
+  // "nu" is het ogenblik dat de inzending binnenkwam, niet na het lezen van het lichaam en de database
+  const ontvangen = new Date();
   const body = await readBody(req);
   if (body === undefined) return failure(400, 'format', cors);
 
@@ -256,8 +260,8 @@ async function submit(req: Request, cors: Record<string, string>): Promise<Respo
   //    eerste geslaagde controle: anders valt elke herkansing door de klok (verstreken − klokSpeling ≤ tijd).
   //    Ook die herkansing kan maar tot maxRondeMs na de eerste controle (§7: de 60 minuten lopen af).
   const gecontroleerd = g.data.gecontroleerd_at ? new Date(g.data.gecontroleerd_at) : null;
-  if (gecontroleerd && Date.now() - gecontroleerd.getTime() > MAX_RONDE_MS) return failure(400, 'ronde', cors);
-  const now = gecontroleerd ?? new Date();
+  if (gecontroleerd && ontvangen.getTime() - gecontroleerd.getTime() > MAX_RONDE_MS) return failure(400, 'ronde', cors);
+  const now = gecontroleerd ?? ontvangen;
   const check = core.checkSubmit(body, game, now);
   if (!check.ok) return reply(check.status, { ok: false, code: check.code, message: check.message }, cors);
   const run = check.run;

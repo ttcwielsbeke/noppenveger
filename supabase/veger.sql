@@ -47,7 +47,7 @@ comment on column public.veger_games.gecontroleerd_at is
   'wordt met dit ogenblik gecontroleerd, niet met het nieuwe "nu": anders valt elke herkansing door de klok '
   '(verstreken − klokSpeling ≤ tijd ≤ verstreken).';
 comment on column public.veger_games.ip_hash is
-  'SHA-256 (hex) van het IP van de opslag, enkel voor het tempo (hoogstens 30 per minuut). Nooit het IP zelf.';
+  'SHA-256 (hex) van het IP van de opslag, enkel voor het tempo (hoogstens 120 per minuut). Nooit het IP zelf.';
 
 create index if not exists veger_games_ip_tap_idx on public.veger_games (ip_hash, first_tap_at desc);
 create index if not exists veger_games_tap_idx    on public.veger_games (first_tap_at);

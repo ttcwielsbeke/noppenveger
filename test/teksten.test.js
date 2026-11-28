@@ -45,3 +45,17 @@ test('meldingen zoals in het bouwplan', () => {
   assert.strictEqual(m.stijg('C'), 'je stijgt naar C!');
   assert.strictEqual(m.stijg('NG'), 'je stijgt naar NG!');
 });
+
+// een oefenronde zegt eerlijk waarom (eindreview punt 3)
+test('oefenronde: de melding zegt waarom', () => {
+  const m = T.meldingen;
+  assert.strictEqual(m.oefenMelding('lokaal'), 'oefenronde');                        // provider local of ?lokaal
+  assert.strictEqual(m.oefenMelding('rate'), 'even te druk: oefenronde');            // 429
+  assert.strictEqual(m.oefenMelding('version'), 'herlaad de pagina voor een nieuwe versie: oefenronde'); // 426
+  assert.strictEqual(m.oefenMelding(undefined), 'geen verbinding: oefenronde');      // geen antwoord, time-out
+  assert.strictEqual(m.oefenMelding(null), 'geen verbinding: oefenronde');
+  assert.strictEqual(m.oefenMelding('error'), 'serverfout: oefenronde');             // elke andere weigering
+  assert.strictEqual(m.oefenMelding('format'), 'serverfout: oefenronde');
+  assert.strictEqual(m.oefenMelding('toString'), 'serverfout: oefenronde');          // geen sleutel uit Object.prototype
+  assert.strictEqual(m.oefenMelding('net'), 'geen verbinding: oefenronde');
+});

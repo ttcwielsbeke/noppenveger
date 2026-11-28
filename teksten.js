@@ -43,13 +43,25 @@
     'Rustig. Ook de beste veger tikt eens op een blad.'
   ];
 
+  /* waarom een ronde een oefenronde werd: eerlijk, niet altijd "geen verbinding" */
+  const OEFEN_WAAROM = {
+    lokaal: 'oefenronde',                                            // provider 'local' of ?lokaal
+    rate: 'even te druk: oefenronde',                                // 429: te veel opslagen van dit IP
+    version: 'herlaad de pagina voor een nieuwe versie: oefenronde'  // 426: deze pagina is een oude versie
+  };
+
   /* korte meldingen tijdens de ronde (vast in het bouwplan) */
   const meldingen = {
     leeg: 'ballenkar leeg!',
     net: 'bal in het net',
     oefen: 'geen verbinding: oefenronde',
     opslag: 'opslag…',
-    stijg: (niveau) => 'je stijgt naar ' + niveau + '!'
+    stijg: (niveau) => 'je stijgt naar ' + niveau + '!',
+    /* reden: 'lokaal', een foutcode van de server, of niets (geen antwoord op tijd) */
+    oefenMelding: (reden) => {
+      if (reden == null || reden === 'net') return meldingen.oefen;
+      return Object.prototype.hasOwnProperty.call(OEFEN_WAAROM, reden) ? OEFEN_WAAROM[reden] : 'serverfout: oefenronde';
+    }
   };
 
   NV.TEKSTEN = { ticker, quipWinst, quipVerlies, meldingen };

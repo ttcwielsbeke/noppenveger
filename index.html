@@ -25,9 +25,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="kit/tokens.css">
-<link rel="stylesheet" href="kit/arcade.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="kit/tokens.css?v=1">
+<link rel="stylesheet" href="kit/arcade.css?v=1">
+<link rel="stylesheet" href="style.css?v=1">
 </head>
 <body>
 
@@ -35,8 +35,10 @@
 
 <main id="app">
 
-  <!-- HUD: tijd (tienden), ballen over, niveau -->
+  <!-- HUD: stoppen (enkel tijdens het spelen), tijd (tienden), ballen over, niveau.
+       ✕ staat links, ver van het geluidsknopje rechtsboven. -->
   <div id="hud">
+    <button class="hudknop" id="btnStop" type="button" aria-label="Stoppen: terug naar het menu" title="terug naar het menu">✕</button>
     <div class="hudbox" id="hud-tijd"><span class="digits" id="tijd" aria-label="tijd in seconden">0,0</span></div>
     <div class="hudbox" id="hud-ballen"><i class="balicoon" aria-hidden="true"></i><span class="digits" id="ballen" aria-label="ballen over">8</span></div>
     <div class="hudbox" id="hud-niveau"><span class="niveau" id="niveau">NG</span></div>
@@ -107,6 +109,7 @@
         <button class="tab" type="button" role="tab" aria-selected="false" data-today="0">aller tijden</button>
       </div>
       <ol class="board" id="board"></ol>
+      <p class="noted hidden" id="bordNoot"></p>
       <button class="btn ghost" id="btnBack" type="button">TERUG</button>
     </section>
   </div>
@@ -124,20 +127,20 @@
 
 </main>
 
-<script src="kit/tokens.js"></script>
-<script src="kit/ttcw.js"></script>
-<script src="config.js"></script>
-<script src="rng.js"></script>
-<script src="bord.js"></script>
-<script src="spel.js"></script>
-<script src="kluis.js"></script>
-<script src="board.js"></script>
-<script src="invoer.js"></script>
-<script src="waak.js"></script>
-<script src="render.js"></script>
-<script src="fx.js"></script>
-<script src="audio.js"></script>
-<script src="teksten.js"></script>
-<script src="app.js"></script>
+<script src="kit/tokens.js?v=1"></script>
+<script src="kit/ttcw.js?v=1"></script>
+<script src="config.js?v=1"></script>
+<script src="rng.js?v=1"></script>
+<script src="bord.js?v=1"></script>
+<script src="spel.js?v=1"></script>
+<script src="kluis.js?v=1"></script>
+<script src="board.js?v=1"></script>
+<script src="invoer.js?v=1"></script>
+<script src="waak.js?v=1"></script>
+<script src="render.js?v=1"></script>
+<script src="fx.js?v=1"></script>
+<script src="audio.js?v=1"></script>
+<script src="teksten.js?v=1"></script>
+<script src="app.js?v=1"></script>
 </body>
 </html>

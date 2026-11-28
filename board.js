@@ -24,6 +24,8 @@
   const FUNCTION = 'noppenveger';
   const GAME_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const SEED = /^[0-9a-f]{8,128}$/;
+  const CODE = /^[a-z]{1,20}$/;                         // een foutcode van de server ('rate', 'version', ...)
+  const STATUS_CODE = { 426: 'version', 429: 'rate' };  // zonder code in het antwoord: de status beslist
 
   // identiek aan cleanName in de Edge Function (supabase/functions/noppenveger/core.js)
   // per teken (code point), zodat een emoji op plaats 16 niet doormidden gaat
@@ -191,8 +193,10 @@
       remote: remote,
 
       /* De eerste tik: de server maakt een seed en onthoudt wanneer je begon (§6.1).
-         { ok:true, game_id, seed } binnen opslagWachtMs, anders { ok:false } en wordt het een
-         oefenronde (§7). Een antwoord dat te laat komt, verandert niets meer. */
+         { ok:true, game_id, seed } binnen opslagWachtMs, anders wordt het een oefenronde (§7):
+           { ok:false, code } — de server weigerde (bv. 'rate' bij 429, 'version' bij 426)
+           { ok:false }       — geen (bruikbaar) antwoord op tijd: geen verbinding
+         Een antwoord dat te laat komt, verandert niets meer. */
       opslag(niveau, eersteCel) {
         if (!remote) return Promise.resolve({ ok: false });
         return new Promise(function (resolve) {
@@ -219,7 +223,15 @@
             if (ctl) init.signal = ctl.signal;
             return fetchFn(baseUrl() + '/functions/v1/' + FUNCTION + '/opslag', init);
           }).then(function (res) {
-            if (klaar || !res || !res.ok) return { ok: false };
+            if (klaar || !res) return { ok: false };
+            if (!res.ok) {
+              // geweigerd: de code van de server, of anders wat de status zegt
+              const vanStatus = STATUS_CODE[res.status] || 'error';
+              return Promise.resolve().then(function () { return res.json(); }).then(function (body) {
+                const c = body && typeof body.code === 'string' && CODE.test(body.code) ? body.code : vanStatus;
+                return { ok: false, code: c };
+              }, function () { return { ok: false, code: vanStatus }; });
+            }
             return res.json().then(function (body) {
               if (body && body.ok === true && typeof body.game_id === 'string' && GAME_ID.test(body.game_id) &&
                   typeof body.seed === 'string' && SEED.test(body.seed)) {
@@ -229,6 +241,20 @@
             });
           }).then(einde, function () { einde({ ok: false }); });
         });
+      },
+
+      /* Bij SPELEN: de functie (koude start) en de CORS-preflight alvast wakker maken, zodat de echte
+         opslag binnen opslagWachtMs blijft. Een leeg lichaam geeft 400 vóór de tempocontrole: er wordt
+         niets bewaard en het telt niet mee voor het tempo. Fire-and-forget: fouten worden genegeerd. */
+      opwarmen() {
+        if (!remote) return Promise.resolve();
+        return Promise.resolve().then(function () {
+          return fetchFn(baseUrl() + '/functions/v1/' + FUNCTION + '/opslag', {
+            method: 'POST',
+            headers: headers({ 'Content-Type': 'application/json' }),
+            body: '{}'
+          });
+        }).then(function () {}, function () {});
       },
 
       /* {rows:[{name,tijdMs,sterren,robot}], source}: de snelste van vandaag op dat niveau,

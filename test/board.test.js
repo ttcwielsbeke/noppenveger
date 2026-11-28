@@ -164,19 +164,82 @@ test('opslag na de wachttijd telt niet', async () => {
   assert.deepEqual(store.keys(), []);
 });
 
-test('opslag: geweigerd, kapot antwoord of geen netwerk → ok false', async () => {
+// een eigen nep-fetch: zoals nepNet, maar ok volgt de status en een Error wordt een afwijzing
+const kaal = (fout) => ({ fetchFn: (url, init) => { const a = fout(url, init); return a instanceof Error ? Promise.reject(a) : Promise.resolve({ ok: a.status < 300, status: a.status, json: async () => a.body }); } });
+
+test('opslag geweigerd door de server: de code komt mee (eerlijke melding in de app)', async () => {
+  const gevallen = [
+    [{ status: 429, body: { ok: false, code: 'rate', message: 'Even geduld…' } }, 'rate'],
+    [{ status: 426, body: { ok: false, code: 'version', message: 'Herlaad de pagina om je tijd te bewaren.' } }, 'version'],
+    [{ status: 400, body: { ok: false, code: 'format', message: 'Deze ronde klopt niet.' } }, 'format'],
+    [{ status: 500, body: { ok: false, code: 'error', message: 'Er ging iets mis bij het bewaren.' } }, 'error'],
+    // zonder (bruikbare) code in het antwoord: de status beslist
+    [{ status: 429, body: null }, 'rate'],
+    [{ status: 426, body: { message: 'x' } }, 'version'],
+    [{ status: 503, body: null }, 'error'],
+    [{ status: 429, body: { ok: false, code: '<script>' } }, 'rate']
+  ];
+  for (const [antwoord, code] of gevallen) {
+    assert.deepEqual(await online(kaal(() => antwoord)).opslag('E', 27), { ok: false, code }, JSON.stringify(antwoord));
+  }
+  // een 4xx waarvan de body geen JSON is
+  const geenJson = { fetchFn: () => Promise.resolve({ ok: false, status: 429, json: async () => { throw new Error('geen json'); } }) };
+  assert.deepEqual(await online(geenJson).opslag('E', 27), { ok: false, code: 'rate' });
+});
+
+test('opslag: een weigering na de wachttijd telt niet (geen code: geen verbinding)', async () => {
+  const net = nepNet(() => ({ na: 250, status: 429, body: { ok: false, code: 'rate' } }));
+  assert.deepEqual(await online(net).opslag('E', 27), { ok: false });
+});
+
+test('opslag: kapot antwoord of geen netwerk → ok false zonder code', async () => {
   const fouten = [
     () => new Error('net'),
-    () => ({ status: 429, body: { ok: false, code: 'rate', message: 'Even geduld…' } }),
-    () => ({ status: 426, body: { ok: false, code: 'version', message: 'Herlaad de pagina om je tijd te bewaren.' } }),
     () => ({ status: 200, body: { ok: true, game_id: 'geen-uuid', seed: SEED } }),
     () => ({ status: 200, body: { ok: true, game_id: GAME_ID, seed: 42 } }),
     () => ({ status: 200, body: null }),
     () => { throw new Error('fetch gooit meteen'); }
   ];
   for (const fout of fouten) {
-    const net = { fetchFn: (url, init) => { const a = fout(url, init); return a instanceof Error ? Promise.reject(a) : Promise.resolve({ ok: a.status < 300, status: a.status, json: async () => a.body }); } };
-    assert.deepEqual(await online(net).opslag('E', 27), { ok: false });
+    assert.deepEqual(await online(kaal(fout)).opslag('E', 27), { ok: false });
+  }
+});
+
+/* ---------- opwarmen (bij SPELEN: de functie en de preflight wakker maken) ---------- */
+
+test('opwarmen: één POST naar de opslag met een leeg lichaam, het antwoord doet niets', async () => {
+  const net = nepNet(() => ({ status: 400, body: { ok: false, code: 'format' } }));
+  const store = memStorage();
+  const b = online(net, store);
+  assert.equal(await b.opwarmen(), undefined);
+  assert.equal(net.calls.length, 1);
+  const c = net.calls[0];
+  assert.equal(c.url, 'https://x.supabase.co/functions/v1/noppenveger/opslag');
+  assert.equal(c.init.method, 'POST');
+  assert.equal(c.init.headers.apikey, 'pub');
+  assert.equal(c.init.headers['Content-Type'], 'application/json');   // zelfde preflight als de echte opslag
+  assert.deepEqual(JSON.parse(c.init.body), {});                       // ongeldig: 400 vóór de tempocontrole
+  assert.deepEqual(store.keys(), []);
+});
+
+test('opwarmen: nooit bij provider local of zonder server', async () => {
+  let gebeld = 0;
+  const f = () => { gebeld++; return Promise.resolve({ ok: true, status: 200, json: async () => ({}) }); };
+  for (const board of [{ provider: 'local', url: 'https://x', key: 'k' }, { provider: 'supabase', url: '', key: 'k' }]) {
+    const b = NV.createBoard(maakCfg(board), memStorage(), f);
+    assert.equal(await b.opwarmen(), undefined);
+  }
+  assert.equal(gebeld, 0);
+});
+
+test('opwarmen: fouten worden genegeerd', async () => {
+  for (const fetchFn of [
+    () => Promise.reject(new Error('net')),
+    () => { throw new Error('fetch gooit meteen'); },
+    () => Promise.resolve(null)
+  ]) {
+    const b = online({ fetchFn });
+    assert.equal(await b.opwarmen(), undefined);
   }
 });
 
