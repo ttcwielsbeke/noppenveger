@@ -12,7 +12,7 @@
          'supabase' = één gedeelde ranglijst voor heel de club.
          Blijft 'local' tot de SQL gedraaid en de functie gedeployed is.
          Na het omzetten: node tools/sync-function.js (dit bestand heeft een kopie in de functie). */
-      provider: 'local',
+      provider: 'supabase',
 
       url: 'https://aqaikstibteqcdgxtuiw.supabase.co',        // zelfde clubproject als de andere spellen
       key: 'sb_publishable_yt1HRtTr-Z8WCiZv3_uCkQ_on2j5ZJ4',  // publieke sleutel: hoort publiek te zijn
