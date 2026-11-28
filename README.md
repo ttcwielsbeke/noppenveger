@@ -43,6 +43,7 @@ Alle niveaus staan van bij de start open; je kiest zelf. Het hele bord past op h
 - **3-sterren bal**: een oranje bal naast je tijd als je nooit een bal fout legde en er nooit een weghaalde.
 - **Klassement**: speel je een niveau voor het eerst uit en het is hoger dan wat je had, dan "stijg je naar C!". Het
   titelscherm toont "jouw klassement": het hoogste niveau dat je op dit toestel ooit uitspeelde.
+- **✕** linksboven in de HUD: terug naar het menu, op elk ogenblik van de ronde. Die ronde wordt niet ingestuurd.
 - Een ronde die langer dan 60 minuten duurt, blijft speelbaar maar telt niet meer voor de erelijst.
 - Geluid kan uit met het knopje rechtsboven. Met `prefers-reduced-motion` schudt er niets.
 
@@ -88,14 +89,34 @@ niet tegengehouden wordt:
 **Wat een handige programmeur wel kan.** Het bord moet in de browser gemaakt worden, dus het spel kan het nooit volledig verstoppen: een handige programmeur kan het bord toch achterhalen. Daar is geen sluitende verdediging tegen. Wat wel helpt, is de klokcontrole van de server (de opgegeven tijd moet kloppen met wat de server zelf zag) en de vlaggen die enkel Jo ziet (ontwerp §5.2 en §5.4): wie verdacht snel is, wordt bekeken en kan op robot gezet worden. Jo wist dit en heeft het op 2026-11-27 zo aanvaard: de erelijst is eerlijk tegen valsspelen met een verzonnen tijd, niet tegen elke slimme omweg.
 
 Zonder verbinding wordt een ronde een oefenronde met een lokale seed: speelbaar, op de lijst van het toestel, nooit
-naar de server. Met `?lokaal` in de url praat het spel helemaal niet met de server.
+naar de server. De melding zegt eerlijk waarom: "geen verbinding", "even te druk" (meer dan 120 opslagen per minuut
+van één IP, bv. de clubwifi) of "herlaad de pagina voor een nieuwe versie". Met `?lokaal` in de url praat het spel
+helemaal niet met de server. Lukt de clublijst niet, dan toont de erelijst de tijden van het toestel, met het briefje
+"lijst van dit toestel".
 
 ## Live zetten — enkel na Jo's akkoord
 
 1. `supabase/veger.sql` plakken in Supabase → SQL Editor → Run.
 2. `supabase functions deploy noppenveger --project-ref aqaikstibteqcdgxtuiw --no-verify-jwt`.
-3. Controle zonder testscore: een verzonnen inzending geeft 400, lezen geeft een lege lijst.
-4. `provider: 'supabase'`, `node --test`, commit, push. Repo op GitHub aanmaken en Pages aanzetten doet Jo.
+3. Controle zonder testscore: een verzonnen inzending geeft 400, lezen geeft een lege lijst. De publieke sleutel staat
+   in `config.js` (hij hoort publiek te zijn; de beveiliging zit in RLS en in de functie):
+
+   ```bash
+   # een inzending met een verzonnen game_id → HTTP 400 {"ok":false,"code":"ronde",...}
+   curl -i -X POST "https://aqaikstibteqcdgxtuiw.supabase.co/functions/v1/noppenveger/submit" \
+     -H "apikey: <PUBLIEKE-SLEUTEL>" -H "Authorization: Bearer <PUBLIEKE-SLEUTEL>" \
+     -H "Content-Type: application/json" \
+     -d '{"game_id":"00000000-0000-4000-8000-000000000000","name":"Test","secret":"00","version":1,"acties":[],"tijdMs":0}'
+
+   # de erelijst lezen → HTTP 200 []
+   curl -s "https://aqaikstibteqcdgxtuiw.supabase.co/rest/v1/veger_alltime_best?select=name,niveau,tijd_ms&limit=5" \
+     -H "apikey: <PUBLIEKE-SLEUTEL>" -H "Authorization: Bearer <PUBLIEKE-SLEUTEL>"
+   ```
+
+   (`<PUBLIEKE-SLEUTEL>` = `board.key` uit `config.js`.)
+4. `provider: 'supabase'` in `config.js`, dan `node tools/sync-function.js` (config.js heeft een kopie in de functie;
+   zonder dit faalt `sync.test.js`), dan `node --test`, commit, push. De functie hoeft niet opnieuw gedeployed te
+   worden: de server leest `board` niet, enkel `game`. Repo op GitHub aanmaken en Pages aanzetten doet Jo.
 5. `og.jpg` uit het echte spel (`tools/og.html`, `python ../kit/tools/ogsave.py`).
 
 (`og.jpg` staat er al; stap 5 is enkel nodig als het uiterlijk van het spel verandert.)
@@ -110,6 +131,8 @@ node tools/meet.js             # de meting van maakBord (zie boven)
 
 Na elke wijziging aan de spellogica (`config.js`, `rng.js`, `bord.js`, `spel.js`): `node tools/sync-function.js`
 (de test `sync.test.js` herinnert je eraan), `version` in `config.js` verhogen en de functie opnieuw deployen.
+Verhoog je `version`, verhoog dan ook het getal in `?v=1` achter elk script en stylesheet in `index.html`
+(zelfde getal als `version`), anders haalt een gsm de oude bestanden uit zijn cache. `config.test.js` bewaakt dat.
 De spellogica heeft geen DOM en geen klok en gebruikt enkel gehele bewerkingen: dezelfde code draait in de browser,
 in node en in de Edge Function.
 

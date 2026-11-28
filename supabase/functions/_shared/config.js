@@ -10,7 +10,8 @@
     board: {
       /* 'local'    = ieder zijn eigen lijst, op zijn eigen toestel.
          'supabase' = één gedeelde ranglijst voor heel de club.
-         Blijft 'local' tot de SQL gedraaid en de functie gedeployed is. */
+         Blijft 'local' tot de SQL gedraaid en de functie gedeployed is.
+         Na het omzetten: node tools/sync-function.js (dit bestand heeft een kopie in de functie). */
       provider: 'local',
 
       url: 'https://aqaikstibteqcdgxtuiw.supabase.co',        // zelfde clubproject als de andere spellen
@@ -34,13 +35,13 @@
         A:  { cols: 12, rows: 16, bladen: 43 }
       },
 
-      maxPogingen: 5000,      // hoeveel keer het bord opnieuw wordt gegenereerd voor we opgeven
-      verdachtVanaf: 4,       // aantal verdachte signalen vanaf wanneer een ronde een vlag krijgt
-      klokSpelingMs: 4000,    // toegelaten verschil tussen client- en serverklok
-      maxRondeMs: 3600000,    // een ronde langer dan een uur telt niet
-      minTikMs: 30,           // sneller tikken dan dit kan niet menselijk zijn
+      maxPogingen: 5000,      // hoogstens zoveel keer bladen leggen en oplossen; daarna een fout, nooit een bord met gokken
+      verdachtVanaf: 4,       // 3BV per seconde: wie sneller veegt, krijgt een privé vlag "verdacht" (§5.4), geen weigering
+      klokSpelingMs: 4000,    // zoveel mag de tijd van de ronde onder de tijd liggen die de server zelf zag (netwerk)
+      maxRondeMs: 3600000,    // een ronde die meer dan een uur na de eerste tik binnenkomt, telt niet
+      minTikMs: 30,           // twee acties dichter bij elkaar dan dit: niet menselijk, de server weigert
       maxActies: 3000,        // hoogste aantal acties in één ronde
-      opslagWachtMs: 2000,    // hoe lang we op de opslag wachten voor het een oefenronde wordt
+      opslagWachtMs: 2000,    // zo lang wachten we op de opslag (met preflight en koude start) voor het een oefenronde wordt
       langDrukMs: 450         // vanaf hier is een tik een lange druk (bal leggen)
     }
   };

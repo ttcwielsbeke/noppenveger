@@ -200,13 +200,14 @@ met één stap extra: de **opslag** (de eerste tik gaat langs de server).
 ### 6.1 Edge Function `noppenveger` met twee routes
 
 `supabase/functions/noppenveger/`: `core.js` (alle controles, puur, getest in node), `index.ts` (HTTP, CORS,
-database), `../_shared/` (byte-voor-byte kopieën van `rng.js`, `bord.js`, `replay.js`, `config.js`;
+database), `../_shared/` (byte-voor-byte kopieën van `config.js`, `rng.js`, `bord.js`, `spel.js`; `replay` zit in `spel.js`;
 `node tools/sync-function.js` en een test die bewaakt dat ze gelijk zijn).
 CORS enkel `https://ttcwielsbeke.github.io` en `localhost`. `verify_jwt = false`, zoals de andere twee.
 
 **`POST …/noppenveger/opslag`** `{ niveau, eersteCel, version }` — gestuurd op de eerste tik
 → maakt een seed, bewaart `veger_games(game_id, seed, niveau, eerste_cel, first_tap_at)`, antwoordt `{ game_id, seed }`.
-Tempo: hoogstens 30 per minuut per IP (een te strenge grens zou wie snel herbegint hinderen).
+Tempo: hoogstens 120 per minuut per `ip_hash` (R12: op de clubwifi of achter CGNAT delen veel gsm's één IP, en een te
+strenge grens zou wie snel herbegint hinderen).
 
 **`POST …/noppenveger/submit`** `{ game_id, name, secret, version, acties, tijdMs, devtools }`
 - `acties` = lijst `[ms sinds het bord opengaat, soort, cel]`, soort ∈ `open`, `bal`, `weg`, `akkoord`.
@@ -240,8 +241,10 @@ Voorvoegsel `veger_`; niets van andere spellen wordt aangeraakt.
 
 - `veger_players(id, name, name_key uniek, robot, created_at)` — publiek leesbaar (naam, robot)
 - `veger_secrets(player_id, secret_hash)` — door niemand leesbaar
-- `veger_games(game_id uuid, seed, niveau, eerste_cel, first_tap_at, used_at)` — door niemand leesbaar (wie de seed
+- `veger_games(game_id uuid, seed, niveau, eerste_cel, first_tap_at, used_at, gecontroleerd_at, ip_hash)` — door niemand leesbaar (wie de seed
   kan lezen, kent het bord). Rijen ouder dan 2 dagen ruimt de functie zelf op bij een opslag (af en toe, bv. 1 op 100).
+  `gecontroleerd_at` (R7): het ogenblik van de eerste geslaagde controle; een tweede poging (andere naam na "naam
+  bezet") wordt met dat ogenblik gecontroleerd, niet met het nieuwe "nu". `ip_hash`: SHA-256 van het IP, enkel voor het tempo.
 - `veger_runs(id, player_id, game_id uniek, niveau, dag, tijd_ms, bv3, sterren, game_version, created_at)` — publiek
   leesbaar, met checks (`niveau` ∈ NG E D C B A, `tijd_ms` 0..3 600 000, `dag` als `JJJJ-MM-DD` in Europe/Brussels)
 - `veger_flags(run_id, verdacht, devtools, bv3_per_s, ritme_spreiding, verstreken_ms)` — **door niemand leesbaar**
