@@ -36,7 +36,8 @@
       },
 
       maxPogingen: 5000,      // hoogstens zoveel keer bladen leggen en oplossen; daarna een fout, nooit een bord met gokken
-      verdachtVanaf: 4,       // 3BV per seconde: wie sneller veegt, krijgt een privé vlag "verdacht" (§5.4), geen weigering
+      verdachtVanaf: 1.5,     // 3BV per seconde: wie sneller veegt, krijgt een privé vlag "verdacht" (§5.4), geen weigering.
+                              // Was 4; eerlijke clubrondes zaten op 0,1–0,8, een ronde met zichtbare ballen op 2,0 (11/12/2026).
       klokSpelingMs: 4000,    // zoveel mag de tijd van de ronde onder de tijd liggen die de server zelf zag (netwerk)
       maxRondeMs: 3600000,    // een ronde die meer dan een uur na de eerste tik binnenkomt, telt niet
       minTikMs: 30,           // twee acties dichter bij elkaar dan dit: niet menselijk, de server weigert

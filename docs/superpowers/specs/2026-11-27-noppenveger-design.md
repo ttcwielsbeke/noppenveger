@@ -188,7 +188,7 @@ verdachte tijd te herkennen:
 - de **tikritme-spreiding**: wie het bord kent, tikt opvallend gelijkmatig;
 - `devtools` (§5.2).
 
-Is 3BV/s hoger dan `verdachtVanaf` (instelbaar, start op 4), dan zet de server `verdacht = true`. Die run
+Is 3BV/s hoger dan `verdachtVanaf` (instelbaar; startte op 4, sinds 11/12/2026 op 1,5), dan zet de server `verdacht = true`. Die run
 staat gewoon op de lijst. **Alle vlaggen zijn privé** (tabel `veger_flags`, §6.3): enkel Jo ziet ze in de SQL Editor.
 In een kleine club mag niemand publiek "verdacht" heten, zeker niet door een gezoomd venster. Jo beslist: `update veger_players set robot = true where name_key = lower('naam');`
 Robots staan onderaan, apart, zonder rangnummer (zoals NOPPENLADDER).

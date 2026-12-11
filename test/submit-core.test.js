@@ -212,7 +212,7 @@ test('volgorde: vorm → versie → ronde → herberekening', () => {
   zelfde(check(body({ acties: [[200, 'open', 0]] }), game({ used_at: ms(1) })), 400, 'ronde');
 });
 
-test('verdacht bij 3BV/s boven 4, maar toch ok', () => {
+test('verdacht bij 3BV/s boven verdachtVanaf, maar toch ok', () => {
   // dezelfde tikken, maar om de 30 ms
   const snel = ECHT.map((a, k) => [cfg.minTikMs * (k + 1), a[1], a[2]]);
   const tijd = cfg.minTikMs * snel.length;
